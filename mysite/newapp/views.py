@@ -92,6 +92,14 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             # Total Leads (By Stage)
             leads_by_stage = list(ProspectCustomer.objects.values('status').annotate(count=Count('id')).order_by('status'))
             total_leads = ProspectCustomer.objects.count()
+            context['visits_today'] = visits_today
+            context['visits_month'] = visits_month
+            context['total_visits'] = VisitLog.objects.count()
+            
+            # Total Leads (By Stage)
+            context['leads_by_stage'] = ProspectCustomer.objects.values('status').annotate(count=Count('id')).order_by('status')
+            context['total_leads'] = total_leads
+            context['active_leads'] = ProspectCustomer.objects.filter(status__in=['NEW', 'CONTACTED', 'QUALIFIED', 'PROPOSAL', 'NEGOTIATION']).count()
             
             # Conversion %
             total_prospects = ProspectCustomer.objects.count()
@@ -151,7 +159,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 sales_employee = user.sales_profile
                 
                 # Today's Visits
-                visits_today = VisitLog.objects.filter(
+                context['visits_today'] = VisitLog.objects.filter(
                     sales_employee=sales_employee,
                     visit_date=today
                 ).count()
@@ -161,6 +169,8 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                     sales_employee=sales_employee,
                     visit_date__gte=month_start
                 ).count()
+                context['visits_month'] = visits_month
+                context['total_visits'] = VisitLog.objects.filter(sales_employee=sales_employee).count()
                 
                 # Pending Follow-ups
                 upcoming_followups = list(VisitLog.objects.filter(

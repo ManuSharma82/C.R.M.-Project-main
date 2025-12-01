@@ -506,7 +506,7 @@ document.addEventListener('DOMContentLoaded', function() {
             quotationLookupBtn.innerHTML = '⏳ Loading...';
             showMessage('Fetching quotation data...', 'info');
             
-            // Fetch quotation data via AJAX with caching
+// Fetch quotation data via AJAX with caching
             window.crmUtils.cachedFetch(
                 `{% url 'newapp:get_quotation_data' %}?quote_number=${encodeURIComponent(quoteNumber)}`,
                 `quotation:${quoteNumber}`
