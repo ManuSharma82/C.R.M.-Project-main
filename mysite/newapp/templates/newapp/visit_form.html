@@ -1,0 +1,171 @@
+{% extends 'newapp/base.html' %}
+{% load static %}
+
+{% block title %}{% if form.instance.pk %}Edit{% else %}Log{% endif %} Visit - CRM System{% endblock %}
+
+{% block content %}
+    <div class="page-header">
+            <h1>{% if form.instance.pk %}✏️ Edit Visit{% else %}📝 Log New Visit{% endif %}</h1>
+        </div>
+
+        <div class="form-container">
+            <form method="post" enctype="multipart/form-data" class="crm-form">
+                {% csrf_token %}
+                
+                {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {{ form.non_field_errors }}
+                    </div>
+                {% endif %}
+
+                <div class="form-section">
+                    <h3>Visit Information</h3>
+                    <div class="form-group full-width">
+                        <label for="{{ form.prospect.id_for_label }}">Prospect/Customer *</label>
+                        {{ form.prospect }}
+                        {% if form.prospect.errors %}
+                            <div class="error-message">{{ form.prospect.errors }}</div>
+                        {% endif %}
+                        <small class="help-text">Select the prospect or customer you're visiting</small>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="{{ form.visit_date.id_for_label }}">Visit Date *</label>
+                            {{ form.visit_date }}
+                            {% if form.visit_date.errors %}
+                                <div class="error-message">{{ form.visit_date.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="{{ form.visit_time.id_for_label }}">Visit Time *</label>
+                            {{ form.visit_time }}
+                            {% if form.visit_time.errors %}
+                                <div class="error-message">{{ form.visit_time.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="{{ form.status.id_for_label }}">Status *</label>
+                            {{ form.status }}
+                            {% if form.status.errors %}
+                                <div class="error-message">{{ form.status.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>Meeting Details</h3>
+                    <div class="form-group full-width">
+                        <label for="{{ form.meeting_agenda.id_for_label }}">Meeting Agenda/Purpose *</label>
+                        {{ form.meeting_agenda }}
+                        {% if form.meeting_agenda.errors %}
+                            <div class="error-message">{{ form.meeting_agenda.errors }}</div>
+                        {% endif %}
+                        <small class="help-text">What is the purpose of this visit?</small>
+                    </div>
+                    
+                    <div class="form-group full-width">
+                        <label for="{{ form.meeting_outcome.id_for_label }}">Meeting Outcome/Notes</label>
+                        {{ form.meeting_outcome }}
+                        {% if form.meeting_outcome.errors %}
+                            <div class="error-message">{{ form.meeting_outcome.errors }}</div>
+                        {% endif %}
+                        <small class="help-text">Describe what happened during the meeting</small>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="{{ form.outcome_type.id_for_label }}">Outcome Type</label>
+                            {{ form.outcome_type }}
+                            {% if form.outcome_type.errors %}
+                                <div class="error-message">{{ form.outcome_type.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="{{ form.next_follow_up_date.id_for_label }}">Next Follow-up Date</label>
+                            {{ form.next_follow_up_date }}
+                            {% if form.next_follow_up_date.errors %}
+                                <div class="error-message">{{ form.next_follow_up_date.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>Location Details</h3>
+                    <div class="form-group full-width">
+                        <label for="{{ form.location.id_for_label }}">Meeting Location</label>
+                        {{ form.location }}
+                        {% if form.location.errors %}
+                            <div class="error-message">{{ form.location.errors }}</div>
+                        {% endif %}
+                        <small class="help-text">Address where the meeting took place</small>
+                    </div>
+                    
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="{{ form.gps_latitude.id_for_label }}">GPS Latitude</label>
+                            {{ form.gps_latitude }}
+                            {% if form.gps_latitude.errors %}
+                                <div class="error-message">{{ form.gps_latitude.errors }}</div>
+                            {% endif %}
+                            <small class="help-text">Optional: GPS coordinates</small>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="{{ form.gps_longitude.id_for_label }}">GPS Longitude</label>
+                            {{ form.gps_longitude }}
+                            {% if form.gps_longitude.errors %}
+                                <div class="error-message">{{ form.gps_longitude.errors }}</div>
+                            {% endif %}
+                            <small class="help-text">Optional: GPS coordinates</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section">
+                    <h3>Attachments</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="{{ form.visiting_card.id_for_label }}">Visiting Card</label>
+                            {{ form.visiting_card }}
+                            {% if form.visiting_card.errors %}
+                                <div class="error-message">{{ form.visiting_card.errors }}</div>
+                            {% endif %}
+                            <small class="help-text">Upload visiting card image</small>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="{{ form.photo.id_for_label }}">Photo</label>
+                            {{ form.photo }}
+                            {% if form.photo.errors %}
+                                <div class="error-message">{{ form.photo.errors }}</div>
+                            {% endif %}
+                            <small class="help-text">Upload meeting photo</small>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="{{ form.document.id_for_label }}">Document</label>
+                            {{ form.document }}
+                            {% if form.document.errors %}
+                                <div class="error-message">{{ form.document.errors }}</div>
+                            {% endif %}
+                            <small class="help-text">Upload related document</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">
+                        {% if form.instance.pk %}Update Visit{% else %}Log Visit{% endif %}
+                    </button>
+                    <a href="{% url 'newapp:visit_list' %}" class="btn btn-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+
+{% endblock %}

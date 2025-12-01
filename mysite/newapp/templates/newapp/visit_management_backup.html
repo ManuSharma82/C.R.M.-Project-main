@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visit Management - CRM</title>
+    <link rel="stylesheet" href="{% static 'newapp/css/crm.css' %}">
+    <style>
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: white;
+            padding: 15px 20px 0 20px;
+            border-radius: 10px 10px 0 0;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .tab {
+            padding: 12px 24px;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            color: #666;
+            font-weight: 500;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s;
+        }
+        .tab:hover {
+            color: #667eea;
+            background: #f8f9fa;
+        }
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+            background: #f8f9fa;
+        }
+        .tab-content {
+            display: none;
+            background: white;
+            padding: 30px;
+            border-radius: 0 0 10px 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .quick-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        .quick-stat {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .quick-stat .number {
+            font-size: 2em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .quick-stat .label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+        .visit-card {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .visit-card:hover {
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            transform: translateX(5px);
+        }
+        .visit-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .visit-card-title {
+            font-weight: bold;
+            font-size: 1.1em;
+            color: #333;
+        }
+        .visit-card-meta {
+            display: flex;
+            gap: 15px;
+            color: #666;
+            font-size: 0.9em;
+            margin-top: 10px;
+        }
+        .form-section-compact {
+            margin-bottom: 20px;
+        }
+        .form-section-compact h4 {
+            color: #667eea;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        .inline-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            overflow-y: auto;
+        }
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            max-width: 800px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        .modal-close {
+            cursor: pointer;
+            font-size: 1.5em;
+            color: #999;
+        }
+        .modal-close:hover {
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="crm-container">
+        {% include 'newapp/includes/navbar.html' %}
+        
+        <div class="page-header">
+            <h1>📋 Visit Management</h1>
+            <button onclick="openCreateModal()" class="btn btn-primary">+ Log New Visit</button>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="quick-stats">
+            <div class="quick-stat">
+                <div class="label">Today's Visits</div>
+                <div class="number">{{ todays_visits|default:0 }}</div>
+            </div>
+            <div class="quick-stat">
+                <div class="label">This Week</div>
+                <div class="number">{{ week_visits|default:0 }}</div>
+            </div>
+            <div class="quick-stat">
+                <div class="label">Pending Approval</div>
+                <div class="number">{{ pending_visits|default:0 }}</div>
+            </div>
+            <div class="quick-stat">
+                <div class="label">Total Visits</div>
+                <div class="number">{{ total_visits|default:0 }}</div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('my-visits')">My Visits</button>
+            <button class="tab" onclick="switchTab('pending-approval')">Pending Approval</button>
+            <button class="tab" onclick="switchTab('all-visits')">All Visits</button>
+            <button class="tab" onclick="switchTab('reports')">Reports</button>
+        </div>
+
+        <!-- Tab Contents -->
+        <div id="my-visits" class="tab-content active">
+            <h3>My Recent Visits</h3>
+            
+            <!-- Filters -->
+            <div class="filter-section" style="margin-bottom: 20px;">
+                <form method="get" class="filter-form">
+                    <input type="hidden" name="tab" value="my-visits">
+                    <input type="date" name="start_date" value="{{ request.GET.start_date }}" class="form-input" placeholder="Start Date">
+                    <input type="date" name="end_date" value="{{ request.GET.end_date }}" class="form-input" placeholder="End Date">
+                    
+                    <select name="status" class="form-input">
+                        <option value="">All Statuses</option>
+                        <option value="SCHEDULED">Scheduled</option>
+                        <option value="COMPLETED">Completed</option>
+                        <option value="CANCELLED">Cancelled</option>
+                    </select>
+                    
+                    <button type="submit" class="btn btn-secondary">Filter</button>
+                    <a href="?tab=my-visits" class="btn btn-secondary">Clear</a>
+                </form>
+            </div>
+
+            <!-- Visit Cards -->
+            {% for visit in my_visits %}
+            <div class="visit-card" onclick="openVisitDetails({{ visit.id }})">
+                <div class="visit-card-header">
+                    <span class="visit-card-title">{{ visit.visit_id }} - {{ visit.prospect.name }}</span>
+                    <div>
+                        <span class="badge badge-{{ visit.approval_status|lower }}">{{ visit.get_approval_status_display }}</span>
+                        <span class="badge badge-status-{{ visit.status|lower }}">{{ visit.get_status_display }}</span>
+                    </div>
+                </div>
+                <div>
+                    <strong>Company:</strong> {{ visit.prospect.company_name|default:"—" }} | 
+                    <strong>Agenda:</strong> {{ visit.meeting_agenda|truncatewords:15 }}
+                </div>
+                <div class="visit-card-meta">
+                    <span>📅 {{ visit.visit_date|date:"M d, Y" }}</span>
+                    <span>🕐 {{ visit.visit_time|time:"H:i" }}</span>
+                    {% if visit.outcome_type %}
+                    <span class="badge badge-outcome-{{ visit.outcome_type|lower }}">{{ visit.get_outcome_type_display }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <p style="text-align: center; padding: 40px; color: #999;">
+                No visits found. <a href="#" onclick="openCreateModal(); return false;">Log your first visit</a>
+            </p>
+            {% endfor %}
+        </div>
+
+        <div id="pending-approval" class="tab-content">
+            <h3>Visits Pending Approval</h3>
+            
+            {% if is_approver %}
+                {% for visit in pending_approval_visits %}
+                <div class="visit-card">
+                    <div class="visit-card-header">
+                        <span class="visit-card-title">{{ visit.visit_id }} - {{ visit.prospect.name }}</span>
+                        <span class="badge badge-pending">Pending</span>
+                    </div>
+                    <div>
+                        <strong>Sales Rep:</strong> {{ visit.sales_employee.user.username }} | 
+                        <strong>Agenda:</strong> {{ visit.meeting_agenda|truncatewords:15 }}
+                    </div>
+                    <div class="visit-card-meta">
+                        <span>📅 {{ visit.visit_date|date:"M d, Y" }}</span>
+                        <span>🕐 {{ visit.visit_time|time:"H:i" }}</span>
+                    </div>
+                    <div style="margin-top: 15px;">
+                        <form method="post" action="{% url 'newapp:visit_approve' visit.pk %}" style="display: inline;">
+                            {% csrf_token %}
+                            <input type="hidden" name="approval_status" value="APPROVED">
+                            <button type="submit" class="btn btn-success">✓ Approve</button>
+                        </form>
+                        <form method="post" action="{% url 'newapp:visit_approve' visit.pk %}" style="display: inline;">
+                            {% csrf_token %}
+                            <input type="hidden" name="approval_status" value="REJECTED">
+                            <button type="submit" class="btn btn-danger">✗ Reject</button>
+                        </form>
+                        <button onclick="openVisitDetails({{ visit.id }})" class="btn btn-info">View Details</button>
+                    </div>
+                </div>
+                {% empty %}
+                <p style="text-align: center; padding: 40px; color: #999;">
+                    No pending approvals
+                </p>
+                {% endfor %}
+            {% else %}
+                <p style="text-align: center; padding: 40px; color: #999;">
+                    You don't have permission to approve visits
+                </p>
+            {% endif %}
+        </div>
+
+        <div id="all-visits" class="tab-content">
+            <h3>All Visits</h3>
+            
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Visit ID</th>
+                            <th>Date</th>
+                            <th>Sales Rep</th>
+                            <th>Prospect</th>
+                            <th>Agenda</th>
+                            <th>Status</th>
+                            <th>Approval</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for visit in all_visits %}
+                        <tr>
+                            <td><strong>{{ visit.visit_id }}</strong></td>
+                            <td>{{ visit.visit_date|date:"M d, Y" }}</td>
+                            <td>{{ visit.sales_employee.user.username }}</td>
+                            <td>{{ visit.prospect.name }}</td>
+                            <td>{{ visit.meeting_agenda|truncatewords:8 }}</td>
+                            <td><span class="badge badge-status-{{ visit.status|lower }}">{{ visit.get_status_display }}</span></td>
+                            <td><span class="badge badge-{{ visit.approval_status|lower }}">{{ visit.get_approval_status_display }}</span></td>
+                            <td>
+                                <button onclick="openVisitDetails({{ visit.id }})" class="btn-small btn-info">View</button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" style="text-align: center; padding: 30px;">No visits found</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="reports" class="tab-content">
+            <h3>Visit Reports & Analytics</h3>
+            
+            <div class="stats-grid" style="margin-top: 20px;">
+                <div class="stat-card">
+                    <div class="stat-number">{{ total_visits }}</div>
+                    <div class="stat-label">Total Visits</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{{ completed_visits }}</div>
+                    <div class="stat-label">Completed</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{{ approved_visits }}</div>
+                    <div class="stat-label">Approved</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">{{ pending_visits }}</div>
+                    <div class="stat-label">Pending</div>
+                </div>
+            </div>
+
+            <div style="margin-top: 30px;">
+                <a href="{% url 'newapp:visit_report' %}" class="btn btn-primary">View Detailed Reports</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create/Edit Visit Modal -->
+    <div id="visitModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Log New Visit</h2>
+                <span class="modal-close" onclick="closeModal()">&times;</span>
+            </div>
+            
+            <form id="visitForm" method="post" action="{% url 'newapp:visit_create' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                
+                <div class="form-section-compact">
+                    <h4>Visit Information</h4>
+                    <div class="inline-form">
+                        <div class="form-group">
+                            <label>Prospect/Customer *</label>
+                            <select name="prospect" class="form-input" required>
+                                <option value="">Select prospect...</option>
+                                {% for prospect in prospects %}
+                                <option value="{{ prospect.id }}">{{ prospect.name }} - {{ prospect.company_name|default:"Individual" }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>Visit Date *</label>
+                            <input type="date" name="visit_date" class="form-input" value="{{ today }}" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>Visit Time *</label>
+                            <input type="time" name="visit_time" class="form-input" value="{{ current_time }}" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>Status *</label>
+                            <select name="status" class="form-input" required>
+                                <option value="SCHEDULED">Scheduled</option>
+                                <option value="COMPLETED" selected>Completed</option>
+                                <option value="CANCELLED">Cancelled</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section-compact">
+                    <h4>Meeting Details</h4>
+                    <div class="form-group">
+                        <label>Meeting Agenda/Purpose *</label>
+                        <textarea name="meeting_agenda" class="form-input" rows="3" required placeholder="What was the purpose of this visit?"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Meeting Outcome/Notes</label>
+                        <textarea name="meeting_outcome" class="form-input" rows="4" placeholder="Describe what happened during the meeting"></textarea>
+                    </div>
+                    
+                    <div class="inline-form">
+                        <div class="form-group">
+                            <label>Outcome Type</label>
+                            <select name="outcome_type" class="form-input">
+                                <option value="">Select outcome...</option>
+                                <option value="POSITIVE">Positive</option>
+                                <option value="NEUTRAL">Neutral</option>
+                                <option value="NEGATIVE">Negative</option>
+                                <option value="DEAL_CLOSED">Deal Closed</option>
+                                <option value="FOLLOW_UP">Follow-up Required</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>Next Follow-up Date</label>
+                            <input type="date" name="next_follow_up_date" class="form-input">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section-compact">
+                    <h4>Location Details</h4>
+                    <div class="form-group">
+                        <label>Meeting Location</label>
+                        <input type="text" name="location" class="form-input" placeholder="Address where meeting took place">
+                    </div>
+                    
+                    <div class="inline-form">
+                        <div class="form-group">
+                            <label>GPS Latitude</label>
+                            <input type="number" step="any" name="gps_latitude" class="form-input" placeholder="Latitude">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>GPS Longitude</label>
+                            <input type="number" step="any" name="gps_longitude" class="form-input" placeholder="Longitude">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-section-compact">
+                    <h4>Attachments</h4>
+                    <div class="inline-form">
+                        <div class="form-group">
+                            <label>Visiting Card</label>
+                            <input type="file" name="visiting_card" class="form-input" accept="image/*">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>Photo</label>
+                            <input type="file" name="photo" class="form-input" accept="image/*">
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>Document</label>
+                            <input type="file" name="document" class="form-input">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Log Visit</button>
+                    <button type="button" onclick="closeModal()" class="btn btn-secondary">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Show selected tab
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        function openCreateModal() {
+            document.getElementById('visitModal').classList.add('active');
+            document.getElementById('modalTitle').textContent = 'Log New Visit';
+        }
+
+        function closeModal() {
+            document.getElementById('visitModal').classList.remove('active');
+        }
+
+        function openVisitDetails(visitId) {
+            window.location.href = `/visits/${visitId}/`;
+        }
+
+        // Close modal on outside click
+        window.onclick = function(event) {
+            const modal = document.getElementById('visitModal');
+            if (event.target == modal) {
+                closeModal();
+            }
+        }
+
+        // Get current location if supported
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(function(position) {
+                document.querySelector('input[name="gps_latitude"]').value = position.coords.latitude.toFixed(6);
+                document.querySelector('input[name="gps_longitude"]').value = position.coords.longitude.toFixed(6);
+            });
+        }
+    </script>
+</body>
+</html>

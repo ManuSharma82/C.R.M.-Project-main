@@ -1,0 +1,121 @@
+{% extends 'newapp/base.html' %}
+{% load static %}
+
+{% block title %}Visit Logs - CRM System{% endblock %}
+
+{% block content %}
+    <div class="page-header">
+            <h1>📋 My Visit Logs</h1>
+            <a href="{% url 'newapp:visit_create' %}" class="btn btn-primary">+ Log New Visit</a>
+        </div>
+
+        <!-- Filters -->
+        <div class="filter-section">
+            <form method="get" class="filter-form">
+                <input type="date" name="start_date" value="{{ request.GET.start_date }}" 
+                       class="form-input" placeholder="Start Date">
+                
+                <input type="date" name="end_date" value="{{ request.GET.end_date }}" 
+                       class="form-input" placeholder="End Date">
+                
+                <select name="status" class="form-input">
+                    <option value="">All Statuses</option>
+                    <option value="SCHEDULED" {% if request.GET.status == "SCHEDULED" %}selected{% endif %}>Scheduled</option>
+                    <option value="COMPLETED" {% if request.GET.status == "COMPLETED" %}selected{% endif %}>Completed</option>
+                    <option value="CANCELLED" {% if request.GET.status == "CANCELLED" %}selected{% endif %}>Cancelled</option>
+                </select>
+                
+                <select name="approval_status" class="form-input">
+                    <option value="">All Approvals</option>
+                    <option value="PENDING" {% if request.GET.approval_status == "PENDING" %}selected{% endif %}>Pending</option>
+                    <option value="APPROVED" {% if request.GET.approval_status == "APPROVED" %}selected{% endif %}>Approved</option>
+                    <option value="REJECTED" {% if request.GET.approval_status == "REJECTED" %}selected{% endif %}>Rejected</option>
+                </select>
+                
+                <button type="submit" class="btn btn-secondary">Filter</button>
+                <a href="{% url 'newapp:visit_list' %}" class="btn btn-secondary">Clear</a>
+            </form>
+        </div>
+
+        <!-- Visits Table -->
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Visit ID</th>
+                        <th>Date & Time</th>
+                        <th>Prospect/Customer</th>
+                        <th>Company</th>
+                        <th>Agenda</th>
+                        <th>Outcome</th>
+                        <th>Status</th>
+                        <th>Approval</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for visit in visits %}
+                    <tr>
+                        <td><strong>{{ visit.visit_id }}</strong></td>
+                        <td>
+                            {{ visit.visit_date|date:"M d, Y" }}<br>
+                            <small>{{ visit.visit_time|time:"H:i" }}</small>
+                        </td>
+                        <td>{{ visit.prospect.name }}</td>
+                        <td>{{ visit.prospect.company_name|default:"—" }}</td>
+                        <td>{{ visit.meeting_agenda|truncatewords:8 }}</td>
+                        <td>
+                            {% if visit.outcome_type %}
+                            <span class="badge badge-outcome-{{ visit.outcome_type|lower }}">
+                                {{ visit.get_outcome_type_display }}
+                            </span>
+                            {% else %}
+                            —
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge badge-status-{{ visit.status|lower }}">
+                                {{ visit.get_status_display }}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="badge badge-{{ visit.approval_status|lower }}">
+                                {{ visit.get_approval_status_display }}
+                            </span>
+                        </td>
+                        <td class="action-buttons">
+                            <a href="{% url 'newapp:visit_detail' visit.pk %}" class="btn-small btn-info">View</a>
+                            {% if visit.approval_status == 'PENDING' %}
+                            <a href="{% url 'newapp:visit_edit' visit.pk %}" class="btn-small btn-warning">Edit</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="9" style="text-align: center; padding: 30px;">
+                            No visits found. <a href="{% url 'newapp:visit_create' %}">Log your first visit</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        {% if is_paginated %}
+        <div class="pagination">
+            {% if page_obj.has_previous %}
+                <a href="?page=1{% if request.GET.start_date %}&start_date={{ request.GET.start_date }}{% endif %}{% if request.GET.end_date %}&end_date={{ request.GET.end_date }}{% endif %}" class="btn-small">First</a>
+                <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.start_date %}&start_date={{ request.GET.start_date }}{% endif %}{% if request.GET.end_date %}&end_date={{ request.GET.end_date }}{% endif %}" class="btn-small">Previous</a>
+            {% endif %}
+            
+            <span class="page-info">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+            
+            {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}{% if request.GET.start_date %}&start_date={{ request.GET.start_date }}{% endif %}{% if request.GET.end_date %}&end_date={{ request.GET.end_date }}{% endif %}" class="btn-small">Next</a>
+                <a href="?page={{ page_obj.paginator.num_pages }}{% if request.GET.start_date %}&start_date={{ request.GET.start_date }}{% endif %}{% if request.GET.end_date %}&end_date={{ request.GET.end_date }}{% endif %}" class="btn-small">Last</a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+{% endblock %}

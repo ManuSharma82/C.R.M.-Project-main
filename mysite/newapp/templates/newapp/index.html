@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome - CRM System</title>
+    <link rel="stylesheet" href="{% static 'newapp/css/balanced.css' %}">
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        .landing-container {
+            max-width: 600px;
+            background: white;
+            border-radius: var(--radius-xl);
+            padding: var(--spacing-xl);
+            text-align: center;
+            box-shadow: var(--shadow-xl);
+            border-top: 6px solid var(--primary-color);
+        }
+        .landing-container h1 {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 2.5em;
+            margin-bottom: var(--spacing-md);
+            font-weight: 800;
+        }
+        .landing-container p {
+            color: var(--text-light);
+            font-size: 1.1em;
+            margin-bottom: var(--spacing-xl);
+            line-height: 1.6;
+        }
+        .auth-buttons {
+            display: flex;
+            gap: var(--spacing-md);
+            justify-content: center;
+            margin-bottom: var(--spacing-lg);
+        }
+        .tech-badges {
+            display: flex;
+            gap: var(--spacing-sm);
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: var(--spacing-xl);
+            padding-top: var(--spacing-lg);
+            border-top: 1px solid var(--border-light);
+        }
+        .tech-badge {
+            padding: 5px 12px;
+            background: var(--bg-color);
+            border-radius: var(--radius-sm);
+            font-size: 0.85em;
+            color: var(--text-light);
+        }
+    </style>
+</head>
+<body>
+    <div class="landing-container">
+        <h1>📊 CRM System</h1>
+        <p>
+            Customer Relationship Management system for tracking sales visits, 
+            managing prospects, and monitoring team performance.
+        </p>
+        
+        {% if user.is_authenticated %}
+            <p style="color: var(--text-dark); margin-bottom: var(--spacing-lg);">
+                Welcome back, <strong>{{ user.get_full_name|default:user.username }}</strong>!
+            </p>
+            <div class="auth-buttons">
+                <a href="{% url 'newapp:dashboard' %}" class="btn btn-primary">Go to Dashboard</a>
+                {% if user.is_staff %}
+                    <a href="/admin/" class="btn btn-info">Admin Panel</a>
+                {% endif %}
+                <a href="{% url 'newapp:logout' %}" class="btn btn-secondary">Logout</a>
+            </div>
+        {% else %}
+            <div class="auth-buttons">
+                <a href="{% url 'newapp:signin' %}" class="btn btn-primary">Sign In</a>
+                <a href="{% url 'newapp:signup' %}" class="btn btn-success">Sign Up</a>
+            </div>
+        {% endif %}
+        
+        <div class="tech-badges">
+            <span class="tech-badge">Django 5.2.7</span>
+            <span class="tech-badge">Python 3.13</span>
+            <span class="tech-badge">SQLite / MS SQL</span>
+        </div>
+    </div>
+</body>
+</html>
