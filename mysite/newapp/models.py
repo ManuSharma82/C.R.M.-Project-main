@@ -1162,7 +1162,7 @@ class ApprovalMatrix(models.Model):
 # =====================================================
 
 class Technician(models.Model):
-    """Service technicians/engineers"""
+    """Service technicians/engineers master"""
     SKILL_LEVEL_CHOICES = [
         ('TRAINEE', 'Trainee'),
         ('JUNIOR', 'Junior Technician'),
@@ -1172,25 +1172,84 @@ class Technician(models.Model):
     ]
     
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='technician_profile')
-    employee_code = models.CharField(max_length=50, unique=True)
+    employee_code = models.CharField(max_length=50, unique=True, db_index=True, 
+                                    help_text="Unique technician employee code (e.g., TECH-00001)")
     mobile = models.CharField(max_length=15)
+    alternate_mobile = models.CharField(max_length=15, blank=True, null=True)
     email = models.EmailField()
+    alternate_email = models.EmailField(blank=True, null=True)
+    
+    # Professional Details
     skill_level = models.CharField(max_length=20, choices=SKILL_LEVEL_CHOICES, default='JUNIOR')
     specialization = models.CharField(max_length=200, blank=True, null=True, 
-                                     help_text="E.g., Pumps, Motors, HVAC, Electronics")
-    region = models.CharField(max_length=100, blank=True, null=True)
-    is_active = models.BooleanField(default=True)
+                                     help_text="E.g., Pumps, Motors, HVAC, Electronics, Automation")
     
+    # Location & Territory
+    region = models.CharField(max_length=100, blank=True, null=True)
+    territory = models.ForeignKey(Territory, on_delete=models.SET_NULL, null=True, blank=True,
+                                 related_name='technicians')
+    address = models.TextField(blank=True, null=True)
+    city = models.CharField(max_length=100, blank=True, null=True)
+    state = models.CharField(max_length=100, blank=True, null=True)
+    pincode = models.CharField(max_length=10, blank=True, null=True)
+    
+    # Employment Details
+    joining_date = models.DateField(default=timezone.now, help_text="Date when technician joined")
+    department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True, blank=True,
+                                  related_name='technicians')
+    designation = models.ForeignKey(Designation, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='technicians')
+    reporting_to = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='subordinates', help_text="Senior technician/manager")
+    
+    # Availability & Status
+    is_active = models.BooleanField(default=True)
+    is_available = models.BooleanField(default=True, help_text="Currently available for service calls")
+    
+    # Additional Info
+    emergency_contact_name = models.CharField(max_length=200, blank=True, null=True)
+    emergency_contact_phone = models.CharField(max_length=15, blank=True, null=True)
+    aadhar_number = models.CharField(max_length=12, blank=True, null=True)
+    pan_number = models.CharField(max_length=10, blank=True, null=True)
+    license_number = models.CharField(max_length=50, blank=True, null=True,
+                                     help_text="Driving license or professional license")
+    notes = models.TextField(blank=True, null=True, help_text="Additional notes or remarks")
+    
+    # Timestamps
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     
+    def save(self, *args, **kwargs):
+        """Auto-generate employee code if not exists"""
+        if not self.employee_code:
+            last_tech = Technician.objects.order_by('-id').first()
+            if last_tech and last_tech.employee_code:
+                try:
+                    last_num = int(last_tech.employee_code.split('-')[-1])
+                    self.employee_code = f"TECH-{last_num + 1:05d}"
+                except (ValueError, IndexError):
+                    self.employee_code = "TECH-00001"
+            else:
+                self.employee_code = "TECH-00001"
+        super().save(*args, **kwargs)
+    
     def __str__(self):
-        return f"{self.user.get_full_name()} ({self.employee_code})"
+        return f"{self.employee_code} - {self.user.get_full_name() or self.user.username}"
+    
+    @property
+    def full_name(self):
+        """Return full name of technician"""
+        return self.user.get_full_name() or self.user.username
+    
+    @property
+    def active_service_calls_count(self):
+        """Count of active service calls assigned to this technician"""
+        return self.assigned_calls.filter(status__in=['NEW', 'ASSIGNED', 'SCHEDULED', 'IN_PROGRESS']).count()
     
     class Meta:
         verbose_name = "Technician"
         verbose_name_plural = "Technicians"
-        ordering = ['user__first_name']
+        ordering = ['employee_code']
 
 
 class ServiceContract(models.Model):
@@ -1389,6 +1448,11 @@ class ServiceCall(models.Model):
     # Problem Details
     fault_category = models.CharField(max_length=100, blank=True, null=True)
     symptom = models.CharField(max_length=200, blank=True, null=True)
+    equipment_details = models.TextField(
+        blank=True,
+        null=True,
+        help_text="Make/model/serial information for the equipment"
+    )
     problem_description = models.TextField(help_text="Customer's description of the issue")
     diagnosis_summary = models.TextField(blank=True, null=True, help_text="Technician's diagnosis")
     resolution_summary = models.TextField(blank=True, null=True, help_text="Final resolution")
@@ -1590,22 +1654,221 @@ class ServiceCallAttachment(models.Model):
         ('REPORT', 'Report'),
         ('OTHER', 'Other'),
     ]
-    
+
     service_call = models.ForeignKey(ServiceCall, on_delete=models.CASCADE, related_name='attachments')
-    
+
     file = models.FileField(upload_to='service_call_attachments/%Y/%m/')
     file_name = models.CharField(max_length=255)
     file_type = models.CharField(max_length=20, choices=ATTACHMENT_TYPE_CHOICES)
     file_size = models.IntegerField(help_text="Size in bytes")
-    
+
     description = models.TextField(blank=True, null=True)
     uploaded_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
-    
+
     def __str__(self):
         return f"{self.service_call.service_number} - {self.file_name}"
-    
+
     class Meta:
         verbose_name = "Service Call Attachment"
         verbose_name_plural = "Service Call Attachments"
         ordering = ['-uploaded_at']
+
+
+class SpareUsage(models.Model):
+    """Spare Parts Usage / Inventory Tracking"""
+    service_call = models.ForeignKey(ServiceCall, on_delete=models.CASCADE, related_name='spare_usage')
+    part = models.ForeignKey(ItemMaster, on_delete=models.CASCADE, related_name='spare_usage_records')
+
+    qty_used = models.DecimalField(max_digits=10, decimal_places=2, help_text="Quantity of spare parts used")
+    cost_price = models.DecimalField(max_digits=12, decimal_places=2, help_text="Cost price per unit")
+    sell_price = models.DecimalField(max_digits=12, decimal_places=2, help_text="Selling price per unit")
+
+    warehouse_id = models.CharField(max_length=50, blank=True, null=True, help_text="Source warehouse/store")
+
+    replacement_reason = models.CharField(max_length=100, choices=[
+        ('WARRANTY', 'Warranty Replacement'),
+        ('WEAR_AND_TEAR', 'Wear and Tear'),
+        ('DAMAGE', 'Damage/Malfunction'),
+        ('UPGRADE', 'Upgrade/Improvement'),
+        ('OTHER', 'Other'),
+    ], default='OTHER')
+
+    technician_remarks = models.TextField(blank=True, null=True)
+    verified_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='verified_spare_usage', help_text="Inventory manager verification")
+    verified_at = models.DateTimeField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.service_call.service_number} - {self.part.item_code} - Qty: {self.qty_used}"
+
+    class Meta:
+        verbose_name = "Spare Parts Usage"
+        verbose_name_plural = "Spare Parts Usage Records"
+        ordering = ['-created_at']
+
+
+class ServiceInvoice(models.Model):
+    """Service Invoice / Billing"""
+    PAYMENT_STATUS_CHOICES = [
+        ('UNPAID', 'Unpaid'),
+        ('PART_PAID', 'Partially Paid'),
+        ('PAID', 'Paid'),
+        ('OVERDUE', 'Overdue'),
+        ('CANCELLED', 'Cancelled'),
+    ]
+
+    PAYMENT_MODE_CHOICES = [
+        ('CASH', 'Cash'),
+        ('CHEQUE', 'Cheque'),
+        ('ONLINE', 'Online Transfer'),
+        ('CARD', 'Card Payment'),
+        ('OTHER', 'Other'),
+    ]
+
+    service_invoice_id = models.CharField(max_length=50, unique=True)
+    service_call = models.OneToOneField(ServiceCall, on_delete=models.CASCADE, related_name='service_invoice')
+
+    invoice_number = models.CharField(max_length=50, unique=True, editable=False)
+    invoice_date = models.DateField(default=timezone.now)
+
+    # Amount breakdown
+    amount_parts = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    amount_labour = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    amount_travel = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    taxes = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+    total_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0.00)
+
+    # Payment tracking
+    payment_status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default='UNPAID')
+    payment_mode = models.CharField(max_length=20, choices=PAYMENT_MODE_CHOICES, blank=True, null=True)
+    receipt_no = models.CharField(max_length=50, blank=True, null=True)
+
+    # Linking to accounting/finance
+    linked_accounting_doc = models.CharField(max_length=100, blank=True, null=True,
+                                            help_text="Reference to SAP B1 or finance system")
+
+    # Due dates and terms
+    due_date = models.DateField(null=True, blank=True)
+    payment_terms = models.TextField(blank=True, null=True)
+
+    # Audit and additional info
+    notes = models.TextField(blank=True, null=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='created_invoices')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if not self.invoice_number:
+            # Generate invoice number: SVC-INV-YYYY-0001
+            year = timezone.now().year
+            last_invoice = ServiceInvoice.objects.filter(
+                invoice_number__startswith=f'SVC-INV-{year}'
+            ).order_by('-id').first()
+
+            if last_invoice and last_invoice.invoice_number:
+                last_num = int(last_invoice.invoice_number.split('-')[-1])
+                new_num = last_num + 1
+            else:
+                new_num = 1
+
+            self.invoice_number = f'SVC-INV-{year}-{new_num:04d}'
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.invoice_number} - {self.service_call.service_number}"
+
+    class Meta:
+        verbose_name = "Service Invoice"
+        verbose_name_plural = "Service Invoices"
+        ordering = ['-invoice_date']
+
+
+# =====================================
+# Additional Service Master Data
+# =====================================
+
+class FaultCategory(models.Model):
+    """Fault Category Master for service calls"""
+    category_code = models.CharField(max_length=50, unique=True, db_index=True)
+    category_name = models.CharField(max_length=200)
+    description = models.TextField(blank=True, null=True)
+    service_types = models.CharField(max_length=500, blank=True, null=True,
+                                    help_text="Comma-separated applicable service types")
+    is_active = models.BooleanField(default=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.category_code} - {self.category_name}"
+
+    class Meta:
+        verbose_name = "Fault Category"
+        verbose_name_plural = "Fault Categories"
+        ordering = ['category_code']
+
+
+class SymptomMaster(models.Model):
+    """Symptom Master for common symptoms"""
+    symptom_code = models.CharField(max_length=50, unique=True, db_index=True)
+    symptom_name = models.CharField(max_length=200)
+    description = models.TextField(blank=True, null=True)
+    fault_categories = models.ManyToManyField(FaultCategory, blank=True, related_name='symptoms')
+    is_active = models.BooleanField(default=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.symptom_code} - {self.symptom_name}"
+
+    class Meta:
+        verbose_name = "Symptom"
+        verbose_name_plural = "Symptoms"
+        ordering = ['symptom_code']
+
+
+class SLAConfig(models.Model):
+    """SLA Configuration for service response and resolution times"""
+    SERVICE_TYPE_CHOICES = [
+        ('BREAKDOWN', 'Breakdown'),
+        ('PREVENTIVE', 'Preventive Maintenance'),
+        ('INSTALLATION', 'Installation'),
+        ('CALIBRATION', 'Calibration'),
+        ('WARRANTY', 'Warranty Claim'),
+        ('AMC', 'AMC Service'),
+        ('ALL', 'All Service Types'),
+    ]
+
+    PRIORITY_CHOICES = [
+        ('LOW', 'Low'),
+        ('MEDIUM', 'Medium'),
+        ('HIGH', 'High'),
+        ('CRITICAL', 'Critical'),
+        ('ALL', 'All Priorities'),
+    ]
+
+    service_type = models.CharField(max_length=20, choices=SERVICE_TYPE_CHOICES, default='ALL')
+    priority = models.CharField(max_length=20, choices=PRIORITY_CHOICES, default='ALL')
+
+    response_time_sla_hours = models.IntegerField(default=24, help_text="Response time in hours")
+    resolution_time_sla_hours = models.IntegerField(default=72, help_text="Resolution time in hours")
+
+    business_hours_only = models.BooleanField(default=True)
+    escalation_threshold_percentage = models.IntegerField(default=80,
+                                                         help_text="Percentage of SLA time for escalation warning")
+
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"SLA - {self.get_service_type_display()} / {self.get_priority_display()}"
+
+    class Meta:
+        verbose_name = "SLA Configuration"
+        verbose_name_plural = "SLA Configurations"
+        ordering = ['service_type', 'priority']

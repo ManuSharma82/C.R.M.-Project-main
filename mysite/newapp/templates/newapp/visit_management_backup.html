@@ -218,7 +218,7 @@
 
             <!-- Visit Cards -->
             {% for visit in my_visits %}
-            <div class="visit-card" onclick="openVisitDetails({{ visit.id }})">
+            <div class="visit-card" onclick="openVisitDetails('{{ visit.id }}')">
                 <div class="visit-card-header">
                     <span class="visit-card-title">{{ visit.visit_id }} - {{ visit.prospect.name }}</span>
                     <div>
@@ -274,7 +274,7 @@
                             <input type="hidden" name="approval_status" value="REJECTED">
                             <button type="submit" class="btn btn-danger">✗ Reject</button>
                         </form>
-                        <button onclick="openVisitDetails({{ visit.id }})" class="btn btn-info">View Details</button>
+                        <button onclick="openVisitDetails('{{ visit.id }}')" class="btn btn-info">View Details</button>
                     </div>
                 </div>
                 {% empty %}
@@ -317,7 +317,7 @@
                             <td><span class="badge badge-status-{{ visit.status|lower }}">{{ visit.get_status_display }}</span></td>
                             <td><span class="badge badge-{{ visit.approval_status|lower }}">{{ visit.get_approval_status_display }}</span></td>
                             <td>
-                                <button onclick="openVisitDetails({{ visit.id }})" class="btn-small btn-info">View</button>
+                                <button onclick="openVisitDetails('{{ visit.id }}')" class="btn-small btn-info">View</button>
                             </td>
                         </tr>
                         {% empty %}

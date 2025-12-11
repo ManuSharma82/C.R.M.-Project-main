@@ -4,7 +4,9 @@ from django.contrib.auth.models import User
 from django.forms import inlineformset_factory
 from .models import (ProspectCustomer, VisitLog, SalesEmployee, Lead, LeadActivity,
                      Quotation, QuotationItem, QuotationAttachment, QuotationActivity,
-                     SalesOrder, SalesOrderItem, SalesOrderAttachment, SalesOrderActivity)
+                     SalesOrder, SalesOrderItem, SalesOrderAttachment, SalesOrderActivity,
+                     ServiceCall, ServiceCallItem, ServiceCallAttachment, ServiceActivity,
+                     Technician, WarrantyRecord, ServiceContract)
 
 
 class CustomSignUpForm(UserCreationForm):
@@ -789,3 +791,171 @@ class SalesOrderActivityForm(forms.ModelForm):
             }),
             'is_internal': forms.CheckboxInput(attrs={'class': 'form-checkbox'}),
         }
+
+
+# Service Call Forms
+class ServiceCallForm(forms.ModelForm):
+    """Form for creating and updating service calls"""
+    
+    class Meta:
+        model = ServiceCall
+        fields = [
+            'service_type', 'priority', 'customer', 'contact_person', 'contact_phone', 'contact_email',
+            'preferred_visit_date', 'assigned_technician', 'assigned_team', 'mode',
+            'fault_category', 'symptom', 'problem_description', 'parts_required', 'warranty_status',
+            'estimated_cost', 'billable'
+        ]
+        widgets = {
+            'service_type': forms.Select(attrs={'class': 'form-input'}),
+            'priority': forms.Select(attrs={'class': 'form-input'}),
+            'customer': forms.Select(attrs={'class': 'form-input'}),
+            'contact_person': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Contact person name'
+            }),
+            'contact_phone': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Contact phone number'
+            }),
+            'contact_email': forms.EmailInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Contact email (optional)'
+            }),
+            'preferred_visit_date': forms.DateTimeInput(attrs={
+                'class': 'form-input',
+                'type': 'datetime-local'
+            }),
+            'assigned_technician': forms.Select(attrs={'class': 'form-input'}),
+            'assigned_team': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Region/Shift/Team'
+            }),
+            'mode': forms.Select(attrs={'class': 'form-input'}),
+            'fault_category': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Fault category'
+            }),
+            'symptom': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Symptom description'
+            }),
+            'problem_description': forms.Textarea(attrs={
+                'class': 'form-input',
+                'placeholder': 'Detailed problem description',
+                'rows': 4
+            }),
+            'parts_required': forms.CheckboxInput(attrs={'class': 'form-checkbox'}),
+            'warranty_status': forms.Select(attrs={'class': 'form-input'}),
+            'estimated_cost': forms.NumberInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Estimated cost'
+            }),
+            'billable': forms.CheckboxInput(attrs={'class': 'form-checkbox'}),
+        }
+
+
+class ServiceCallItemForm(forms.ModelForm):
+    """Form for service call items/parts"""
+    
+    class Meta:
+        model = ServiceCallItem
+        fields = [
+            'item_master', 'item_code', 'product_serial_no', 'description', 'fault_found',
+            'quantity', 'uom', 'item_type', 'unit_cost', 'unit_price', 'labour_hours', 'labour_rate',
+            'tax_percentage', 'warranty_covered', 'batch_no', 'serial_number', 'remarks'
+        ]
+        widgets = {
+            'item_master': forms.Select(attrs={'class': 'form-input'}),
+            'item_code': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Item code'
+            }),
+            'product_serial_no': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Product serial number'
+            }),
+            'description': forms.Textarea(attrs={
+                'class': 'form-input',
+                'placeholder': 'Item description',
+                'rows': 2
+            }),
+            'fault_found': forms.Textarea(attrs={
+                'class': 'form-input',
+                'placeholder': 'Fault description',
+                'rows': 2
+            }),
+            'quantity': forms.NumberInput(attrs={'class': 'form-input'}),
+            'uom': forms.TextInput(attrs={'class': 'form-input'}),
+            'item_type': forms.Select(attrs={'class': 'form-input'}),
+            'unit_cost': forms.NumberInput(attrs={'class': 'form-input'}),
+            'unit_price': forms.NumberInput(attrs={'class': 'form-input'}),
+            'labour_hours': forms.NumberInput(attrs={'class': 'form-input'}),
+            'labour_rate': forms.NumberInput(attrs={'class': 'form-input'}),
+            'tax_percentage': forms.NumberInput(attrs={'class': 'form-input'}),
+            'warranty_covered': forms.CheckboxInput(attrs={'class': 'form-checkbox'}),
+            'batch_no': forms.TextInput(attrs={'class': 'form-input'}),
+            'serial_number': forms.TextInput(attrs={'class': 'form-input'}),
+            'remarks': forms.Textarea(attrs={
+                'class': 'form-input',
+                'placeholder': 'Additional remarks',
+                'rows': 2
+            }),
+        }
+
+
+class ServiceCallAttachmentForm(forms.ModelForm):
+    """Form for service call attachments"""
+    
+    class Meta:
+        model = ServiceCallAttachment
+        fields = ['file', 'file_type', 'description']
+        widgets = {
+            'file': forms.FileInput(attrs={'class': 'form-input'}),
+            'file_type': forms.Select(attrs={'class': 'form-input'}),
+            'description': forms.TextInput(attrs={
+                'class': 'form-input',
+                'placeholder': 'Brief description of the file'
+            }),
+        }
+
+
+class ServiceCallActivityForm(forms.ModelForm):
+    """Form for service call activities"""
+    
+    class Meta:
+        model = ServiceActivity
+        fields = ['activity_type', 'activity_date', 'start_time', 'end_time', 'description', 'performed_by', 'remarks', 'is_billable']
+        widgets = {
+            'activity_type': forms.Select(attrs={'class': 'form-input'}),
+            'activity_date': forms.DateInput(attrs={
+                'class': 'form-input',
+                'type': 'date'
+            }),
+            'start_time': forms.TimeInput(attrs={
+                'class': 'form-input',
+                'type': 'time'
+            }),
+            'end_time': forms.TimeInput(attrs={
+                'class': 'form-input',
+                'type': 'time'
+            }),
+            'description': forms.Textarea(attrs={
+                'class': 'form-input',
+                'placeholder': 'Activity description',
+                'rows': 3
+            }),
+            'performed_by': forms.Select(attrs={'class': 'form-input'}),
+            'remarks': forms.Textarea(attrs={
+                'class': 'form-input',
+                'placeholder': 'Additional remarks',
+                'rows': 2
+            }),
+            'is_billable': forms.CheckboxInput(attrs={'class': 'form-checkbox'}),
+        }
+
+
+# Formsets for service call items - configured for single item only
+ServiceCallItemFormSet = inlineformset_factory(
+    ServiceCall, ServiceCallItem, form=ServiceCallItemForm,
+    extra=1, can_delete=False, min_num=0, validate_min=False
+)

@@ -12,10 +12,12 @@ from datetime import datetime, timedelta
 from .forms import (CustomSignUpForm, CustomSignInForm, ProspectCustomerForm, VisitLogForm, 
                     VisitApprovalForm, LeadForm, LeadActivityForm, QuotationForm, QuotationItemFormSet,
                     QuotationAttachmentForm, QuotationActivityForm, SalesOrderForm, SalesOrderItemFormSet,
-                    SalesOrderAttachmentForm, SalesOrderActivityForm)
+                    SalesOrderAttachmentForm, SalesOrderActivityForm, ServiceCallForm, ServiceCallItemFormSet,
+                    ServiceCallAttachmentForm, ServiceCallActivityForm)
 from .models import (ProspectCustomer, VisitLog, SalesEmployee, Lead, LeadHistory, LeadActivity,
                      Quotation, QuotationItem, QuotationAttachment, QuotationActivity,
-                     SalesOrder, SalesOrderItem, SalesOrderAttachment, SalesOrderActivity)
+                     SalesOrder, SalesOrderItem, SalesOrderAttachment, SalesOrderActivity,
+                     ServiceCall, ServiceCallItem, ServiceCallAttachment, ServiceActivity)
 
 # Create your views here.
 class IndexView(TemplateView):
@@ -107,13 +109,25 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             conversion_rate = round((converted_prospects / total_prospects * 100), 1) if total_prospects > 0 else 0
             
             # Upcoming follow-ups
-            upcoming_followups = list(VisitLog.objects.filter(
+            upcoming_followups_raw = VisitLog.objects.filter(
                 next_follow_up_date__gte=today,
                 next_follow_up_date__lte=today + timedelta(days=7)
             ).select_related('prospect', 'sales_employee__user').values(
                 'prospect__name', 'prospect__company_name', 'next_follow_up_date', 
                 'visit_date', 'sales_employee__user__first_name', 'sales_employee__user__last_name'
-            ))
+            )
+            
+            # Convert date objects to strings for JSON serialization
+            upcoming_followups = []
+            for followup in upcoming_followups_raw:
+                upcoming_followups.append({
+                    'prospect__name': followup['prospect__name'],
+                    'prospect__company_name': followup['prospect__company_name'],
+                    'next_follow_up_date': followup['next_follow_up_date'].strftime('%Y-%m-%d') if followup['next_follow_up_date'] else None,
+                    'visit_date': followup['visit_date'].strftime('%Y-%m-%d') if followup['visit_date'] else None,
+                    'sales_employee__user__first_name': followup['sales_employee__user__first_name'] or '',
+                    'sales_employee__user__last_name': followup['sales_employee__user__last_name'] or ''
+                })
             
             dashboard_data = {
                 'visits_today': visits_today,
@@ -173,13 +187,26 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 context['total_visits'] = VisitLog.objects.filter(sales_employee=sales_employee).count()
                 
                 # Pending Follow-ups
-                upcoming_followups = list(VisitLog.objects.filter(
+                upcoming_followups_raw = VisitLog.objects.filter(
                     sales_employee=sales_employee,
                     next_follow_up_date__gte=today,
                     next_follow_up_date__lte=today + timedelta(days=7)
                 ).select_related('prospect').values(
-                    'prospect__name', 'prospect__company_name', 'next_follow_up_date', 'visit_date'
-                ))
+                    'prospect__name', 'prospect__company_name', 'next_follow_up_date', 'visit_date',
+                    'sales_employee__user__first_name', 'sales_employee__user__last_name'
+                )
+                
+                # Convert date objects to strings for JSON serialization
+                upcoming_followups = []
+                for followup in upcoming_followups_raw:
+                    upcoming_followups.append({
+                        'prospect__name': followup['prospect__name'],
+                        'prospect__company_name': followup['prospect__company_name'],
+                        'next_follow_up_date': followup['next_follow_up_date'].strftime('%Y-%m-%d') if followup['next_follow_up_date'] else None,
+                        'visit_date': followup['visit_date'].strftime('%Y-%m-%d') if followup['visit_date'] else None,
+                        'sales_employee__user__first_name': followup['sales_employee__user__first_name'] or '',
+                        'sales_employee__user__last_name': followup['sales_employee__user__last_name'] or ''
+                    })
                 
                 # Active Leads
                 active_leads = ProspectCustomer.objects.filter(
@@ -1864,17 +1891,21 @@ def get_quotation_data(request):
 
 @login_required(login_url='newapp:signin')
 def get_item_data(request):
-    """API endpoint to fetch item data from Item Master by item code"""
+    """API endpoint to fetch item data from Item Master by item code or ID"""
     from django.http import JsonResponse
     from .models import ItemMaster
     
     item_code = request.GET.get('item_code', '').strip()
+    item_id = request.GET.get('item_id', '').strip()
     
-    if not item_code:
-        return JsonResponse({'error': 'Item code is required'}, status=400)
+    if not item_code and not item_id:
+        return JsonResponse({'error': 'Item code or ID is required'}, status=400)
     
     try:
-        item = ItemMaster.objects.get(item_code__iexact=item_code, is_active=True)
+        if item_id:
+            item = ItemMaster.objects.get(id=item_id, is_active=True)
+        else:
+            item = ItemMaster.objects.get(item_code__iexact=item_code, is_active=True)
         
         data = {
             'success': True,
@@ -1887,6 +1918,7 @@ def get_item_data(request):
                 'unit_of_measurement': item.unit_of_measurement,
                 'standard_price': str(item.standard_price),
                 'minimum_price': str(item.minimum_price),
+                'purchase_price': str(item.purchase_price) if item.purchase_price else '0.00',
                 'hsn_sac_code': item.hsn_sac_code or '',
                 'default_tax_percentage': str(item.default_tax_percentage),
                 'manufacturer': item.manufacturer or '',
@@ -1899,7 +1931,7 @@ def get_item_data(request):
         
     except ItemMaster.DoesNotExist:
         return JsonResponse({
-            'error': f'Item "{item_code}" not found in Item Master or is inactive.'
+            'error': f'Item not found in Item Master or is inactive.'
         }, status=404)
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)
@@ -2140,3 +2172,137 @@ def dashboard_data_api(request):
     cache.set(cache_key, data, 300)
     
     return JsonResponse(data)
+
+
+# Service Call Views
+class ServiceCallListView(LoginRequiredMixin, ListView):
+    """List view for service calls with filtering and search"""
+    model = ServiceCall
+    template_name = 'newapp/servicecall_list.html'
+    context_object_name = 'service_calls'
+    paginate_by = 20
+    
+    def get_queryset(self):
+        queryset = ServiceCall.objects.select_related(
+            'customer', 'assigned_technician', 'created_by'
+        ).order_by('-created_at')
+        
+        # Filter by user if not admin
+        if not self.request.user.is_staff:
+            try:
+                sales_employee = SalesEmployee.objects.get(user=self.request.user)
+                queryset = queryset.filter(assigned_technician=sales_employee)
+            except SalesEmployee.DoesNotExist:
+                queryset = queryset.none()
+        
+        # Search functionality
+        search_query = self.request.GET.get('search', '')
+        if search_query:
+            queryset = queryset.filter(
+                Q(customer__name__icontains=search_query) |
+                Q(contact_person__icontains=search_query) |
+                Q(service_type__icontains=search_query) |
+                Q(problem_description__icontains=search_query)
+            )
+        
+        # Filter by status
+        status_filter = self.request.GET.get('status', '')
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+        
+        # Filter by priority
+        priority_filter = self.request.GET.get('priority', '')
+        if priority_filter:
+            queryset = queryset.filter(priority=priority_filter)
+        
+        return queryset
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['search_query'] = self.request.GET.get('search', '')
+        context['status_filter'] = self.request.GET.get('status', '')
+        context['priority_filter'] = self.request.GET.get('priority', '')
+        context['status_choices'] = ServiceCall.STATUS_CHOICES
+        context['priority_choices'] = ServiceCall.PRIORITY_CHOICES
+        return context
+
+
+class ServiceCallCreateView(LoginRequiredMixin, CreateView):
+    """Create view for service calls"""
+    model = ServiceCall
+    form_class = ServiceCallForm
+    template_name = 'newapp/servicecall_form.html'
+    success_url = reverse_lazy('newapp:servicecall_list')
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if self.request.POST:
+            context['items_formset'] = ServiceCallItemFormSet(self.request.POST)
+        else:
+            # For new service calls, show one empty form
+            context['items_formset'] = ServiceCallItemFormSet()
+        return context
+    
+    def form_valid(self, form):
+        context = self.get_context_data()
+        items_formset = context['items_formset']
+        
+        if items_formset.is_valid():
+            self.object = form.save()
+            items_formset.instance = self.object
+            items_formset.save()
+            return super().form_valid(form)
+        else:
+            return self.form_invalid(form)
+
+
+class ServiceCallDetailView(LoginRequiredMixin, DetailView):
+    """Detail view for service calls"""
+    model = ServiceCall
+    template_name = 'newapp/servicecall_detail.html'
+    context_object_name = 'service_call'
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['items'] = self.object.items.select_related('item_master')
+        context['attachments'] = self.object.attachments.order_by('-uploaded_at')
+        context['activities'] = self.object.activities.order_by('-activity_date', '-start_time')
+        return context
+
+
+class ServiceCallUpdateView(LoginRequiredMixin, UpdateView):
+    """Update view for service calls"""
+    model = ServiceCall
+    form_class = ServiceCallForm
+    template_name = 'newapp/servicecall_form.html'
+    success_url = reverse_lazy('newapp:servicecall_list')
+    
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if self.request.POST:
+            context['items_formset'] = ServiceCallItemFormSet(
+                self.request.POST, instance=self.object
+            )
+        else:
+            # Ensure only one form is shown (existing item if any, otherwise empty form)
+            formset = ServiceCallItemFormSet(instance=self.object)
+            # If editing and item exists, limit to existing item only
+            if self.object and self.object.items.exists():
+                # Only show the first existing item
+                context['items_formset'] = formset
+            else:
+                # For new or empty, show one empty form
+                context['items_formset'] = formset
+        return context
+    
+    def form_valid(self, form):
+        context = self.get_context_data()
+        items_formset = context['items_formset']
+        
+        if items_formset.is_valid():
+            self.object = form.save()
+            items_formset.instance = self.object
+            items_formset.save()
+            return super().form_valid(form)
+        else:
+            return self.form_invalid(form)

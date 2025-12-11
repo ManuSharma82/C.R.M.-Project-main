@@ -4,6 +4,7 @@ from django.contrib.auth.models import User, Group
 from django.utils.html import format_html
 from django.db.models import Count
 from .models import (
+    SpareUsage, ServiceInvoice, FaultCategory, SymptomMaster, SLAConfig,
     UserProfile, SalesEmployee, ProspectCustomer, VisitLog,
     Department, Designation, Territory, Lead, LeadHistory, LeadActivity,
     Quotation, QuotationItem, QuotationAttachment, QuotationActivity,
@@ -1445,13 +1446,108 @@ class ApprovalMatrixAdmin(admin.ModelAdmin):
 
 @admin.register(Technician)
 class TechnicianAdmin(admin.ModelAdmin):
-    list_display = ('employee_code', 'user_name', 'mobile', 'skill_level', 'region', 'is_active')
-    list_filter = ('skill_level', 'is_active', 'region')
-    search_fields = ('employee_code', 'user__first_name', 'user__last_name', 'mobile', 'specialization')
+    """Comprehensive admin panel for Technician Master"""
+    list_display = ('employee_code', 'full_name_display', 'mobile', 'email', 'skill_level', 
+                   'region', 'active_calls', 'is_active', 'is_available', 'joining_date')
+    list_filter = ('skill_level', 'is_active', 'is_available', 'region', 'territory', 
+                  'department', 'joining_date', 'created_at')
+    search_fields = ('employee_code', 'user__first_name', 'user__last_name', 'user__username',
+                    'mobile', 'alternate_mobile', 'email', 'alternate_email', 'specialization',
+                    'city', 'state', 'aadhar_number', 'pan_number')
+    readonly_fields = ('employee_code', 'created_at', 'updated_at', 'active_calls_count_display')
+    list_editable = ('is_active', 'is_available')
     
-    def user_name(self, obj):
-        return obj.user.get_full_name() or obj.user.username
-    user_name.short_description = 'Name'
+    fieldsets = (
+        ('Employee Information', {
+            'fields': ('employee_code', 'user', 'joining_date', 'department', 'designation', 'reporting_to')
+        }),
+        ('Contact Details', {
+            'fields': ('mobile', 'alternate_mobile', 'email', 'alternate_email', 
+                      'address', 'city', 'state', 'pincode')
+        }),
+        ('Professional Details', {
+            'fields': ('skill_level', 'specialization', 'region', 'territory')
+        }),
+        ('Personal Information', {
+            'fields': ('emergency_contact_name', 'emergency_contact_phone', 
+                      'aadhar_number', 'pan_number', 'license_number'),
+            'classes': ('collapse',)
+        }),
+        ('Status & Availability', {
+            'fields': ('is_active', 'is_available', 'active_calls_count_display')
+        }),
+        ('Additional Notes', {
+            'fields': ('notes',),
+            'classes': ('collapse',)
+        }),
+        ('Timestamps', {
+            'fields': ('created_at', 'updated_at'),
+            'classes': ('collapse',)
+        }),
+    )
+    
+    def full_name_display(self, obj):
+        """Display full name with styling"""
+        name = obj.user.get_full_name() or obj.user.username
+        if not obj.is_active:
+            return format_html('<span style="color: #999; text-decoration: line-through;">{}</span>', name)
+        return name
+    full_name_display.short_description = 'Name'
+    full_name_display.admin_order_field = 'user__first_name'
+    
+    def active_calls(self, obj):
+        """Display count of active service calls"""
+        count = obj.active_service_calls_count
+        if count > 0:
+            return format_html(
+                '<span style="background-color: #ffc107; color: black; padding: 2px 8px; border-radius: 3px; font-weight: bold;">{}</span>',
+                count
+            )
+        return format_html('<span style="color: #28a745;">0</span>', count)
+    active_calls.short_description = 'Active Calls'
+    active_calls.admin_order_field = 'assigned_calls'
+    
+    def active_calls_count_display(self, obj):
+        """Read-only field showing active service calls count"""
+        count = obj.active_service_calls_count
+        if count > 0:
+            return format_html(
+                '<strong style="color: #ffc107;">{} active service call(s)</strong>',
+                count
+            )
+        return "No active service calls"
+    active_calls_count_display.short_description = 'Active Service Calls'
+    
+    actions = ['activate_technicians', 'deactivate_technicians', 'make_available', 'make_unavailable']
+    
+    def activate_technicians(self, request, queryset):
+        """Bulk activate technicians"""
+        updated = queryset.update(is_active=True)
+        self.message_user(request, f"{updated} technician(s) activated successfully.")
+    activate_technicians.short_description = "Activate selected technicians"
+    
+    def deactivate_technicians(self, request, queryset):
+        """Bulk deactivate technicians"""
+        updated = queryset.update(is_active=False)
+        self.message_user(request, f"{updated} technician(s) deactivated successfully.")
+    deactivate_technicians.short_description = "Deactivate selected technicians"
+    
+    def make_available(self, request, queryset):
+        """Mark technicians as available"""
+        updated = queryset.update(is_available=True)
+        self.message_user(request, f"{updated} technician(s) marked as available.")
+    make_available.short_description = "Mark as available"
+    
+    def make_unavailable(self, request, queryset):
+        """Mark technicians as unavailable"""
+        updated = queryset.update(is_available=False)
+        self.message_user(request, f"{updated} technician(s) marked as unavailable.")
+    make_unavailable.short_description = "Mark as unavailable"
+    
+    def get_queryset(self, request):
+        """Optimize queryset with select_related"""
+        qs = super().get_queryset(request)
+        return qs.select_related('user', 'territory', 'department', 'designation', 'reporting_to')
 
 
 @admin.register(ServiceContract)
@@ -1552,3 +1648,53 @@ class ServiceCallAttachmentAdmin(admin.ModelAdmin):
     list_display = ('service_call', 'file_name', 'file_type', 'uploaded_by', 'uploaded_at')
     list_filter = ('file_type', 'uploaded_at')
     search_fields = ('service_call__service_number', 'file_name')
+
+
+# =====================================================
+# SPARE PARTS USAGE & INVOICING
+# =====================================================
+
+@admin.register(SpareUsage)
+class SpareUsageAdmin(admin.ModelAdmin):
+    list_display = ('service_call', 'part', 'qty_used', 'cost_price', 'sell_price', 'warehouse_id', 'replacement_reason', 'verified_at')
+    list_filter = ('replacement_reason', 'verified_at')
+    search_fields = ('service_call__service_number', 'part__item_code', 'part__description')
+    readonly_fields = ('created_at',)
+    date_hierarchy = 'created_at'
+
+
+@admin.register(ServiceInvoice)
+class ServiceInvoiceAdmin(admin.ModelAdmin):
+    list_display = ('service_invoice_id', 'service_call', 'invoice_date', 'total_amount', 'payment_status', 'due_date')
+    list_filter = ('payment_status', 'invoice_date', 'due_date')
+    search_fields = ('service_invoice_id', 'service_call__service_number', 'invoice_number')
+    readonly_fields = ('service_invoice_id', 'invoice_number',)
+    date_hierarchy = 'invoice_date'
+
+
+# =====================================================
+# ADDITIONAL SERVICE MASTER DATA
+# =====================================================
+
+@admin.register(FaultCategory)
+class FaultCategoryAdmin(admin.ModelAdmin):
+    list_display = ('category_code', 'category_name', 'is_active', 'created_at')
+    list_filter = ('is_active', 'created_at')
+    search_fields = ('category_code', 'category_name', 'description')
+    readonly_fields = ('created_at', 'updated_at')
+
+
+@admin.register(SymptomMaster)
+class SymptomMasterAdmin(admin.ModelAdmin):
+    list_display = ('symptom_code', 'symptom_name', 'is_active', 'created_at')
+    list_filter = ('is_active', 'created_at')
+    search_fields = ('symptom_code', 'symptom_name', 'description')
+    readonly_fields = ('created_at', 'updated_at')
+
+
+@admin.register(SLAConfig)
+class SLAConfigAdmin(admin.ModelAdmin):
+    list_display = ('service_type', 'priority', 'response_time_sla_hours', 'resolution_time_sla_hours', 'is_active')
+    list_filter = ('service_type', 'priority', 'is_active')
+    search_fields = ('service_type', 'priority')
+    readonly_fields = ('created_at', 'updated_at')

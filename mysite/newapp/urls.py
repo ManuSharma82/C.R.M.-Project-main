@@ -65,6 +65,12 @@ urlpatterns = [
     path('orders/<int:pk>/add-activity/', views.salesorder_add_activity, name='salesorder_add_activity'),
     path('orders/<int:pk>/add-attachment/', views.salesorder_add_attachment, name='salesorder_add_attachment'),
     
+    # Service Call Management
+    path('service-calls/', views.ServiceCallListView.as_view(), name='servicecall_list'),
+    path('service-calls/create/', views.ServiceCallCreateView.as_view(), name='servicecall_create'),
+    path('service-calls/<int:pk>/', views.ServiceCallDetailView.as_view(), name='servicecall_detail'),
+    path('service-calls/<int:pk>/edit/', views.ServiceCallUpdateView.as_view(), name='servicecall_edit'),
+    
     # API Endpoints
     path('api/get-quotation/', views.get_quotation_data, name='get_quotation_data'),
     path('api/get-item/', views.get_item_data, name='get_item_data'),

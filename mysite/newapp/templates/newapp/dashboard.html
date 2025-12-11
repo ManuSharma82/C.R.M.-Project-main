@@ -121,77 +121,79 @@
             </div>
         {% endif %}
 
-            {# Upcoming Follow-ups #}
-            <div class="section">
-                <h2>🔔 Upcoming Follow-ups (Next 7 Days)</h2>
-                <div class="table-container">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                {% if is_admin %}<th>Sales Rep</th>{% endif %}
-                                <th>Prospect</th>
-                                <th>Company</th>
-                                <th>Follow-up Date</th>
-                                <th>Last Visit</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for visit in upcoming_followups %}
-                            <tr>
-                                {% if is_admin %}
-                                <td><strong>{{ visit.sales_employee.user.get_full_name|default:visit.sales_employee.user.username }}</strong></td>
-                                {% endif %}
-                                <td><strong>{{ visit.prospect.name }}</strong></td>
-                                <td>{{ visit.prospect.company_name|default:"Individual" }}</td>
-                                <td><span class="badge badge-warning">{{ visit.next_follow_up_date }}</span></td>
-                                <td><small>{{ visit.visit_date }}</small></td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="{% if is_admin %}5{% else %}4{% endif %}" style="text-align: center; color: var(--text-light);">
-                                    No upcoming follow-ups in the next 7 days
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+        {# Upcoming Follow-ups #}
+        <div class="section">
+            <h2>🔔 Upcoming Follow-ups (Next 7 Days)</h2>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            {% if is_admin %}<th>Sales Rep</th>{% endif %}
+                            <th>Prospect</th>
+                            <th>Company</th>
+                            <th>Follow-up Date</th>
+                            <th>Last Visit</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for visit in upcoming_followups %}
+                        <tr>
+                            {% if is_admin %}
+                            <td><strong>{{ visit.sales_employee.user.get_full_name|default:visit.sales_employee.user.username }}</strong></td>
+                            {% endif %}
+                            <td><strong>{{ visit.prospect.name }}</strong></td>
+                            <td>{{ visit.prospect.company_name|default:"Individual" }}</td>
+                            <td><span class="badge badge-warning">{{ visit.next_follow_up_date }}</span></td>
+                            <td><small>{{ visit.visit_date }}</small></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="{% if is_admin %}5{% else %}4{% endif %}" style="text-align: center; color: var(--text-light);">
+                                No upcoming follow-ups in the next 7 days
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
+        </div>
 
-            {% if not is_admin and recent_visits %}
-            {# Recent Visits (Sales Rep only) #}
-            <div class="section">
-                <h2>📅 My Recent Visits</h2>
-                <div class="table-container">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th>Prospect</th>
-                                <th>Company</th>
-                                <th>Visit Date</th>
-                                <th>Status</th>
-                                <th>Approval</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for visit in recent_visits %}
-                            <tr>
-                                <td><strong>{{ visit.prospect.name }}</strong></td>
-                                <td>{{ visit.prospect.company_name|default:"Individual" }}</td>
-                                <td>{{ visit.visit_date }} {{ visit.visit_time|time:"H:i" }}</td>
-                                <td><span class="badge badge-status-{{ visit.status|lower }}">{{ visit.get_status_display }}</span></td>
-                                <td><span class="badge badge-{{ visit.approval_status|lower }}">{{ visit.get_approval_status_display }}</span></td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
+        {% if not is_admin and recent_visits %}
+        {# Recent Visits (Sales Rep only) #}
+        <div class="section">
+            <h2>📅 My Recent Visits</h2>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Prospect</th>
+                            <th>Company</th>
+                            <th>Visit Date</th>
+                            <th>Status</th>
+                            <th>Approval</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for visit in recent_visits %}
+                        <tr>
+                            <td><strong>{{ visit.prospect.name }}</strong></td>
+                            <td>{{ visit.prospect.company_name|default:"Individual" }}</td>
+                            <td>{{ visit.visit_date }} {{ visit.visit_time|time:"H:i" }}</td>
+                            <td><span class="badge badge-status-{{ visit.status|lower }}">{{ visit.get_status_display }}</span></td>
+                            <td><span class="badge badge-{{ visit.approval_status|lower }}">{{ visit.get_approval_status_display }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
-            {% endif %}
+        </div>
+        {% endif %}
 
-        <script>
-        // Initialize dashboard data for JavaScript
-        window.dashboardData = JSON.parse('{{ dashboard_json|safe }}');
-        </script>
+    {% endif %}
+
+    <script>
+    // Initialize dashboard data for JavaScript
+    window.dashboardData = JSON.parse('{{ dashboard_json|safe }}');
+    </script>
 
 {% endblock %}
